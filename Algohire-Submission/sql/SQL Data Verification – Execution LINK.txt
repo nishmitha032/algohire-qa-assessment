@@ -1,0 +1,14 @@
+SQL Data Verification – Execution Evidence
+
+Database: PostgreSQL 19
+Platform: DB Fiddle
+
+Execution link:
+https://dbfiddle.uk/sruhH4P2
+
+Execution summary:
+- 5 database tables created successfully.
+- 39 records inserted.
+- 4 mandatory SQL queries executed.
+- 21 data audit queries executed.
+- Multiple data integrity issues identified, including overlapping bookings, duplicate payments and invalid reservation dates.

@@ -1,0 +1,1201 @@
+{
+  "info": {
+    "name": "Algohire QA | Restful-booker",
+    "description": "Run folders in order. Set username/password locally. All writes target records created by this collection. Proposed business rules are not confirmed defects. No live execution performed during preparation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://restful-booker.herokuapp.com",
+      "type": "string"
+    },
+    {
+      "key": "username",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "edge_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invalid_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "guest",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "checkin",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "checkout",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Booking lifecycle",
+      "item": [
+        {
+          "name": "API-01 Authenticate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"token\");",
+                  "pm.collectionVariables.unset(\"booking_id\");",
+                  "pm.collectionVariables.unset(\"edge_id\");",
+                  "pm.collectionVariables.set(\"guest\", \"QA\" + Date.now());",
+                  "const d = new Date(); d.setUTCDate(d.getUTCDate()+10); pm.collectionVariables.set(\"checkin\",d.toISOString().slice(0,10)); d.setUTCDate(d.getUTCDate()+3); pm.collectionVariables.set(\"checkout\",d.toISOString().slice(0,10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "const b=pm.response.json(); pm.test(\"Token present\",()=>pm.expect(b.token).to.be.a(\"string\").and.not.empty); if(b.token) pm.collectionVariables.set(\"token\",b.token);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-02 Create own booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{guest}}\",\n  \"lastname\": \"Example\",\n  \"totalprice\": 450,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkin}}\",\n    \"checkout\": \"{{checkout}}\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "const b=pm.response.json(); pm.test(\"Booking ID and echoed values\",()=>{pm.expect(b.bookingid).to.be.a(\"number\");pm.expect(b.booking.firstname).to.eql(pm.collectionVariables.get(\"guest\"));pm.expect(b.booking.totalprice).to.eql(450);}); if(b.bookingid)pm.collectionVariables.set(\"booking_id\",b.bookingid);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-03 Read created booking",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{booking_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"booking_id\")) { throw new Error(\"Missing booking_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"Booking fields match\",()=>{const b=pm.response.json();pm.expect(b.firstname).to.eql(pm.collectionVariables.get(\"guest\"));pm.expect(b.totalprice).to.eql(450);pm.expect(b.additionalneeds).to.eql(\"Breakfast\");pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkin\"));pm.expect(b.bookingdates.checkout).to.eql(pm.collectionVariables.get(\"checkout\"));pm.expect(b.depositpaid).to.eql(true);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-04 Full update via token",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{booking_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{guest}}\",\n  \"lastname\": \"Example\",\n  \"totalprice\": 600,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkin}}\",\n    \"checkout\": \"{{checkout}}\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"booking_id\")) { throw new Error(\"Missing booking_id; run preceding requests first\"); }",
+                  "if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"Booking fields match\",()=>{const b=pm.response.json();pm.expect(b.firstname).to.eql(pm.collectionVariables.get(\"guest\"));pm.expect(b.totalprice).to.eql(600);pm.expect(b.additionalneeds).to.eql(\"Breakfast\");pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkin\"));pm.expect(b.bookingdates.checkout).to.eql(pm.collectionVariables.get(\"checkout\"));pm.expect(b.depositpaid).to.eql(true);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-05 Partial update preserves fields",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{booking_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"additionalneeds\": \"Late arrival\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"booking_id\")) { throw new Error(\"Missing booking_id; run preceding requests first\"); }",
+                  "if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"Booking fields match\",()=>{const b=pm.response.json();pm.expect(b.firstname).to.eql(pm.collectionVariables.get(\"guest\"));pm.expect(b.totalprice).to.eql(600);pm.expect(b.additionalneeds).to.eql(\"Late arrival\");pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkin\"));pm.expect(b.bookingdates.checkout).to.eql(pm.collectionVariables.get(\"checkout\"));pm.expect(b.depositpaid).to.eql(true);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-06 Delete own booking",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{booking_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"booking_id\")) { throw new Error(\"Missing booking_id; run preceding requests first\"); }",
+                  "if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Deletion acknowledgement\",()=>pm.expect(pm.response.text()).to.include(\"Created\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-07 Verify deletion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{booking_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"booking_id\")) { throw new Error(\"Missing booking_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Deleted booking not returned\",()=>pm.expect(pm.response.text()).not.to.include(pm.collectionVariables.get(\"guest\")));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 Authentication and permissions",
+      "item": [
+        {
+          "name": "API-08 Invalid credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"qa-invalid\",\n  \"password\": \"invalid-demo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"No token issued\",()=>{const b=pm.response.json();pm.expect(b.token).to.be.undefined;pm.expect(b.reason).to.eql(\"Bad credentials\");});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-09 Create permission test record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{guest}}\",\n  \"lastname\": \"Example\",\n  \"totalprice\": 450,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkin}}\",\n    \"checkout\": \"{{checkout}}\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"edge_id\");",
+                  "if (!pm.collectionVariables.get(\"guest\")) { throw new Error(\"Missing guest; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const b=pm.response.json();pm.test(\"Own record created\",()=>pm.expect(b.bookingid).to.be.a(\"number\"));if(b.bookingid)pm.collectionVariables.set(\"edge_id\",b.bookingid);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-10 Update without credentials",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{edge_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{guest}}\",\n  \"lastname\": \"Example\",\n  \"totalprice\": 1,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkin}}\",\n    \"checkout\": \"{{checkout}}\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"edge_id\")) { throw new Error(\"Missing edge_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Unauthorized update rejected\",()=>pm.expect(pm.response.code).to.eql(403));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "API-11 Patch with invalid token",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token=invalid-qa-token"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{edge_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"edge_id\")) { throw new Error(\"Missing edge_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "API-12 Delete without credentials",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{edge_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"edge_id\")) { throw new Error(\"Missing edge_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "API-13 Verify rejected writes preserved data",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{edge_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"edge_id\")) { throw new Error(\"Missing edge_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"Booking fields match\",()=>{const b=pm.response.json();pm.expect(b.firstname).to.eql(pm.collectionVariables.get(\"guest\"));pm.expect(b.totalprice).to.eql(450);pm.expect(b.additionalneeds).to.eql(\"Breakfast\");pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkin\"));pm.expect(b.bookingdates.checkout).to.eql(pm.collectionVariables.get(\"checkout\"));pm.expect(b.depositpaid).to.eql(true);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-14 Basic authentication update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{edge_id}}",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"edge_id\")) { throw new Error(\"Missing edge_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"Booking fields match\",()=>{const b=pm.response.json();pm.expect(b.firstname).to.eql(pm.collectionVariables.get(\"guest\"));pm.expect(b.totalprice).to.eql(500);pm.expect(b.additionalneeds).to.eql(\"Breakfast\");pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkin\"));pm.expect(b.bookingdates.checkout).to.eql(pm.collectionVariables.get(\"checkout\"));pm.expect(b.depositpaid).to.eql(true);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-15 Filter by unique guest",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking?firstname={{guest}}&lastname=Example",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"edge_id\")) { throw new Error(\"Missing edge_id; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON content type\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"Own booking found\",()=>pm.expect(pm.response.json().map(x=>String(x.bookingid))).to.include(String(pm.collectionVariables.get(\"edge_id\"))));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-16 Cleanup permission record",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{edge_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"edge_id\")) { throw new Error(\"Missing edge_id; run preceding requests first\"); }",
+                  "if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 Data integrity probes",
+      "item": [
+        {
+          "name": "API-17 Reversed dates",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking",
+            "description": "Business validation hypothesis; compare with published field requirements before calling a documentation mismatch.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{guest}}\",\n  \"lastname\": \"Example\",\n  \"totalprice\": 450,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkout}}\",\n    \"checkout\": \"{{checkin}}\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"invalid_id\");",
+                  "if (!pm.collectionVariables.get(\"guest\")) { throw new Error(\"Missing guest; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "let b;try{b=pm.response.json();}catch(e){} if(b && b.bookingid)pm.collectionVariables.set(\"invalid_id\",b.bookingid);pm.test(\"Invalid input rejected with client error and no booking ID (proposed business rule)\",()=>{pm.expect(pm.response.code).to.be.within(400,499);pm.expect(b && b.bookingid || null).to.eql(null);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-18 Cleanup if invalid record created",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{invalid_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get(\"invalid_id\")){pm.execution.skipRequest();} else { if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.unset(\"invalid_id\");"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-19 Negative booking price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking",
+            "description": "Business validation hypothesis; compare with published field requirements before calling a documentation mismatch.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{guest}}\",\n  \"lastname\": \"Example\",\n  \"totalprice\": -150,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkin}}\",\n    \"checkout\": \"{{checkout}}\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"invalid_id\");",
+                  "if (!pm.collectionVariables.get(\"guest\")) { throw new Error(\"Missing guest; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "let b;try{b=pm.response.json();}catch(e){} if(b && b.bookingid)pm.collectionVariables.set(\"invalid_id\",b.bookingid);pm.test(\"Invalid input rejected with client error and no booking ID (proposed business rule)\",()=>{pm.expect(pm.response.code).to.be.within(400,499);pm.expect(b && b.bookingid || null).to.eql(null);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-20 Cleanup if invalid record created",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{invalid_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get(\"invalid_id\")){pm.execution.skipRequest();} else { if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.unset(\"invalid_id\");"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-21 Missing required firstname",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/booking",
+            "description": "Business validation hypothesis; compare with published field requirements before calling a documentation mismatch.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastname\": \"Example\",\n  \"totalprice\": 450,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkin}}\",\n    \"checkout\": \"{{checkout}}\"\n  },\n  \"additionalneeds\": \"Breakfast\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"invalid_id\");",
+                  "if (!pm.collectionVariables.get(\"guest\")) { throw new Error(\"Missing guest; run preceding requests first\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "let b;try{b=pm.response.json();}catch(e){} if(b && b.bookingid)pm.collectionVariables.set(\"invalid_id\",b.bookingid);pm.test(\"Invalid input rejected with client error and no booking ID (proposed business rule)\",()=>{pm.expect(pm.response.code).to.be.within(400,499);pm.expect(b && b.bookingid || null).to.eql(null);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-22 Cleanup if invalid record created",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{token}}"
+              }
+            ],
+            "url": "{{base_url}}/booking/{{invalid_id}}",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get(\"invalid_id\")){pm.execution.skipRequest();} else { if (!pm.collectionVariables.get(\"token\")) { throw new Error(\"Missing token; run preceding requests first\"); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.unset(\"invalid_id\");"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API-23 Health check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ping",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Response time under 5000 ms (proposed threshold)\", () => pm.expect(pm.response.responseTime).to.be.below(5000));",
+                  "pm.test(\"Expected HTTP 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ]
+}
